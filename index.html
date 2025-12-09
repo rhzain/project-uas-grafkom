@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kota Karbon - SDG 11</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            font-size: 14px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        #info h3 {
+            margin: 0 0 8px 0;
+            font-size: 18px;
+        }
+        #info p {
+            margin: 0;
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        #stats {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            font-size: 12px;
+            min-width: 200px;
+        }
+        #stats div {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h3>Kota Karbon</h3>
+        <p>Gunakan slider Ruang Hijau untuk membersihkan kota!</p>
+        <p>Muhammad Raihan Rizky Zain - 140810230049</p>
+    </div>
+
+    <div id="stats">
+        <div>🌳 Pohon: <span id="treeCount">0</span></div>
+        <div>🌍 Kualitas Udara: <span id="airQuality">Buruk</span></div>
+        <div>✨ Partikel: <span id="particleCount">0</span></div>
+        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.3);">
+            <div>💨 Level CO2: <span id="co2Level" style="font-weight: bold;">500</span> ppm</div>
+            <div style="margin-top: 5px;">
+                <div style="width: 200px; height: 15px; background: rgba(255,255,255,0.2); border-radius: 8px; overflow: hidden;">
+                    <div id="co2Bar" style="width: 100%; height: 100%; background: linear-gradient(to right, #ff4444, #ffaa00); transition: all 0.5s;"></div>
+                </div>
+                <div style="font-size: 10px; margin-top: 2px; opacity: 0.8;">Target: &lt;350 ppm</div>
+            </div>
+        </div>
+        <div style="margin-top: 8px;">
+            <div>👥 Indeks Kesehatan: <span id="healthIndex" style="font-weight: bold;">45</span>/100</div>
+            <div style="margin-top: 5px;">
+                <div style="width: 200px; height: 15px; background: rgba(255,255,255,0.2); border-radius: 8px; overflow: hidden;">
+                    <div id="healthBar" style="width: 45%; height: 100%; background: linear-gradient(to right, #ff4444, #44ff44); transition: all 0.5s;"></div>
+                </div>
+            </div>
+        </div>
+        <div style="margin-top: 8px;">
+            <div>🕐 Waktu: <span id="timeOfDay" style="font-weight: bold;">Siang</span></div>
+        </div>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- dat.GUI CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dat-gui/0.7.7/dat.gui.min.js"></script>
+
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        document.body.appendChild(renderer.domElement);
+
+        // Camera position
+        camera.position.set(30, 30, 50);
+        camera.lookAt(0, 0, 0);
+
+        // OrbitControls for interactive camera
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 20;
+        controls.maxDistance = 150;
+        controls.maxPolarAngle = Math.PI / 2.1;
+
+        let autoRotate = false;
+
+        // Lighting - more realistic setup
+        const ambientLight = new THREE.AmbientLight(0x87CEEB, 0.4);
+        scene.add(ambientLight);
+        
+        // Sun light
+        const sunLight = new THREE.DirectionalLight(0xfff4e6, 1.5);
+        sunLight.position.set(50, 80, 30);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 500;
+        sunLight.shadow.camera.left = -100;
+        sunLight.shadow.camera.right = 100;
+        sunLight.shadow.camera.top = 100;
+        sunLight.shadow.camera.bottom = -100;
+        sunLight.shadow.bias = -0.0001;
+        scene.add(sunLight);
+        
+        // Hemisphere light for realistic sky lighting
+        const hemiLight = new THREE.HemisphereLight(0x87CEEB, 0x8B7355, 0.6);
+        scene.add(hemiLight);
+        
+        renderer.shadowMap.enabled = true;
+
+        // Ground plane with more realistic appearance
+        const groundGeometry = new THREE.PlaneGeometry(100, 100, 50, 50);
+        
+        // Add some height variation to ground
+        const groundPositions = groundGeometry.attributes.position;
+        for (let i = 0; i < groundPositions.count; i++) {
+            const z = groundPositions.getZ(i);
+            groundPositions.setZ(i, z + (Math.random() - 0.5) * 0.2);
+        }
+        groundGeometry.computeVertexNormals();
+        
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x3a3a3a,
+            roughness: 0.9,
+            metalness: 0.1,
+            flatShading: false
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Add subtle grid for streets
+        const gridHelper = new THREE.GridHelper(100, 20, 0x4a4a4a, 0x3a3a3a);
+        gridHelper.position.y = 0.02;
+        gridHelper.material.opacity = 0.4;
+        gridHelper.material.transparent = true;
+        scene.add(gridHelper);
+
+        // Buildings array to track positions
+        const buildings = [];
+        const buildingCount = 20; // Reduced from 30
+
+        // Create realistic buildings with varied architecture
+        for (let i = 0; i < buildingCount; i++) {
+            // Varied building types
+            const buildingType = Math.random();
+            let width, height, depth;
+            
+            if (buildingType < 0.3) {
+                // Tall tower
+                width = Math.random() * 3 + 2.5;
+                height = Math.random() * 20 + 15;
+                depth = Math.random() * 3 + 2.5;
+            } else if (buildingType < 0.6) {
+                // Medium office building
+                width = Math.random() * 5 + 4;
+                height = Math.random() * 12 + 8;
+                depth = Math.random() * 5 + 4;
+            } else {
+                // Low wide building
+                width = Math.random() * 6 + 5;
+                height = Math.random() * 8 + 5;
+                depth = Math.random() * 6 + 5;
+            }
+            
+            // Create building group for complex structure
+            const buildingGroup = new THREE.Group();
+            
+            // Main building body
+            const buildingGeometry = new THREE.BoxGeometry(width, height, depth);
+            
+            // Vary building colors and materials
+            const buildingStyles = [
+                { color: 0x505050, roughness: 0.7, metalness: 0.3 }, // Concrete
+                { color: 0x5a5a5a, roughness: 0.6, metalness: 0.4 }, // Stone
+                { color: 0x656565, roughness: 0.3, metalness: 0.6 }, // Metal panels
+                { color: 0x4a4a4a, roughness: 0.8, metalness: 0.2 }, // Dark concrete
+                { color: 0x606060, roughness: 0.2, metalness: 0.7 }  // Steel/glass
+            ];
+            const style = buildingStyles[Math.floor(Math.random() * buildingStyles.length)];
+            
+            const buildingMaterial = new THREE.MeshStandardMaterial({ 
+                color: style.color,
+                roughness: style.roughness,
+                metalness: style.metalness,
+                flatShading: false
+            });
+            const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+            building.position.y = height / 2;
+            building.castShadow = true;
+            building.receiveShadow = true;
+            buildingGroup.add(building);
+            
+            // Add windows - optimized grid pattern (fewer windows)
+            const windowMaterial = new THREE.MeshStandardMaterial({
+                color: 0x1a1a2e,
+                emissive: 0xffaa33,
+                emissiveIntensity: 0,
+                roughness: 0.1,
+                metalness: 0.9,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const windowWidth = 0.2;
+            const windowHeight = 0.5;
+            const windowGeometry = new THREE.PlaneGeometry(windowWidth, windowHeight);
+            
+            // Calculate window grid (reduced density)
+            const floorsCount = Math.floor(height / 2); // Every 2 units
+            
+            // Front and back windows only (skip sides for performance)
+            for (let floor = 0; floor < floorsCount; floor++) {
+                const y = (floor + 0.5) * (height / floorsCount) - height / 2;
+                
+                const windowsOnThisFace = Math.floor(width / 1.2); // Wider spacing
+                
+                for (let w = 0; w < windowsOnThisFace; w++) {
+                    const x = (w - windowsOnThisFace / 2) * 1.2;
+                    
+                    // Front windows
+                    const windowFront = new THREE.Mesh(windowGeometry, windowMaterial.clone());
+                    windowFront.position.set(x, y, depth / 2 + 0.01);
+                    windowFront.userData.isWindow = true;
+                    building.add(windowFront);
+                    
+                    // Back windows
+                    const windowBack = new THREE.Mesh(windowGeometry, windowMaterial.clone());
+                    windowBack.position.set(x, y, -depth / 2 - 0.01);
+                    windowBack.rotation.y = Math.PI;
+                    windowBack.userData.isWindow = true;
+                    building.add(windowBack);
+                }
+            }
+            
+            // Add simple rooftop (reduced geometry)
+            if (Math.random() > 0.5) {
+                const roofGeometry = new THREE.BoxGeometry(width * 0.5, height * 0.08, depth * 0.5);
+                const roofMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x3a3a3a,
+                    roughness: 0.8,
+                    metalness: 0.2
+                });
+                const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+                roof.position.y = height * 0.54;
+                roof.castShadow = true;
+                buildingGroup.add(roof);
+            }
+            
+            // Remove glass facade overlay for performance
+            
+            // Random position on the ground
+            const x = (Math.random() - 0.5) * 80;
+            const z = (Math.random() - 0.5) * 80;
+            
+            buildingGroup.position.set(x, 0, z);
+            scene.add(buildingGroup);
+            
+            // Store building data for collision detection
+            buildings.push({
+                x: x,
+                z: z,
+                width: width,
+                depth: depth,
+                mesh: buildingGroup,
+                height: height
+            });
+        }
+
+        // Realistic polluted fog (exponential for better realism)
+        scene.fog = new THREE.FogExp2(0x4a4538, 0.03);
+        scene.background = new THREE.Color(0x4a4538);
+
+        // Trees array
+        let trees = [];
+        
+        // Particles for atmosphere effect
+        let particles = [];
+        const particleGeometry = new THREE.SphereGeometry(0.15, 6, 6);
+        const particleMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xffffff, 
+            transparent: true, 
+            opacity: 0.7,
+            emissive: 0xffffaa,
+            emissiveIntensity: 0.3,
+            roughness: 0.5
+        });
+        
+        // Smoke particles from buildings
+        let smokeParticles = [];
+        
+        // Day/Night cycle variables
+        let timeOfDay = 0; // 0 = noon, 0.5 = midnight
+        let isNight = false;
+
+        // GUI Controls
+        const params = {
+            greenSpace: 0,
+            animateTrees: true,
+            showParticles: true,
+            autoRotate: false,
+            dayNightCycle: true,
+            showEmissions: true,
+            timeSpeed: 1.0
+        };
+
+        const gui = new dat.GUI();
+        const greenSpaceController = gui.add(params, 'greenSpace', 0, 100).name('Ruang Hijau');
+        gui.add(params, 'animateTrees').name('Animasi Pohon').onChange(() => {});
+        gui.add(params, 'showParticles').name('Tampilkan Partikel').onChange((value) => {
+            particles.forEach(p => p.visible = value);
+        });
+        gui.add(params, 'showEmissions').name('Tampilkan Emisi').onChange((value) => {
+            smokeParticles.forEach(p => p.visible = value);
+        });
+        gui.add(params, 'autoRotate').name('Putar Otomatis').onChange((value) => {
+            autoRotate = value;
+        });
+        gui.add(params, 'dayNightCycle').name('Siklus Siang/Malam');
+        gui.add(params, 'timeSpeed', 0.1, 5.0).name('Kecepatan Waktu');
+
+        // Update scene based on Green Space slider
+        greenSpaceController.onChange((value) => {
+            updateScene(value);
+        });
+
+        // Function to check if position overlaps with buildings
+        function isPositionValid(x, z, radius) {
+            for (let building of buildings) {
+                const dx = Math.abs(x - building.x);
+                const dz = Math.abs(z - building.z);
+                
+                if (dx < (building.width / 2 + radius) && dz < (building.depth / 2 + radius)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Function to update stats display
+        function updateStats() {
+            document.getElementById('treeCount').textContent = trees.length;
+            
+            const airQuality = params.greenSpace < 25 ? 'Buruk' : 
+                               params.greenSpace < 50 ? 'Cukup' : 
+                               params.greenSpace < 75 ? 'Baik' : 'Sangat Baik';
+            document.getElementById('airQuality').textContent = airQuality;
+            document.getElementById('particleCount').textContent = particles.length;
+            
+            // Calculate CO2 level (500 ppm at 0% green space, 280 ppm at 100%)
+            const co2Level = Math.round(500 - (params.greenSpace / 100) * 220);
+            document.getElementById('co2Level').textContent = co2Level;
+            
+            // Update CO2 bar width and color
+            const co2Percentage = ((500 - co2Level) / 220) * 100;
+            const co2Bar = document.getElementById('co2Bar');
+            co2Bar.style.width = (100 - co2Percentage) + '%';
+            
+            // Calculate health index (0-100 based on green space and air quality)
+            const healthIndex = Math.round(params.greenSpace * 0.9 + (isNight ? -5 : 5));
+            document.getElementById('healthIndex').textContent = Math.max(0, Math.min(100, healthIndex));
+            document.getElementById('healthBar').style.width = Math.max(0, Math.min(100, healthIndex)) + '%';
+            
+            // Update time display
+            document.getElementById('timeOfDay').textContent = isNight ? 'Malam' : 'Siang';
+        }
+
+        // Update scene function
+        function updateScene(greenSpaceValue) {
+            // Normalize value (0-100 to 0-1)
+            const normalized = greenSpaceValue / 100;
+            
+            // Update fog density (exponential fog for more realism)
+            const fogDensity = 0.03 * (1 - normalized * 0.9); // 0.03 to 0.003
+            scene.fog.density = fogDensity;
+            
+            // Interpolate colors from polluted to clean with better palette
+            const pollutedColor = new THREE.Color(0x4a4538); // Brown-grey smog
+            const cleanColor = new THREE.Color(0x87CEEB); // Clear sky blue
+            
+            const currentColor = pollutedColor.clone().lerp(cleanColor, normalized);
+            scene.fog.color = currentColor;
+            scene.background = currentColor;
+            
+            // Update sun light color and intensity
+            sunLight.color.setHex(0xfff4e6).lerp(new THREE.Color(0xfffacd), normalized * 0.5);
+            sunLight.intensity = 1.5 + (normalized * 0.5);
+            
+            // Update ground material
+            const groundColorDark = new THREE.Color(0x3a3a3a); // Concrete
+            const groundColorGreen = new THREE.Color(0x4a5a3a); // Green-tinted earth
+            const currentGroundColor = groundColorDark.clone().lerp(groundColorGreen, normalized * 0.8);
+            ground.material.color = currentGroundColor;
+            ground.material.roughness = 0.9 - (normalized * 0.2); // Smoother when greener
+            
+            // Update grid visibility and color
+            gridHelper.material.opacity = 0.4 - (normalized * 0.2);
+            const gridColor = new THREE.Color(0x4a4a4a).lerp(new THREE.Color(0x5a6a4a), normalized * 0.5);
+            gridHelper.material.color = gridColor;
+            
+            // Update ambient light color
+            ambientLight.color.setHex(0x87CEEB);
+            ambientLight.intensity = 0.4 + (normalized * 0.3);
+            
+            // Update trees based on green space value
+            updateTrees(greenSpaceValue);
+            
+            // Update particles
+            updateParticles(greenSpaceValue);
+            
+            // Update stats
+            updateStats();
+        }
+
+        // Function to update trees
+        function updateTrees(greenSpaceValue) {
+            // Remove existing trees
+            trees.forEach(tree => {
+                scene.remove(tree);
+                // Dispose of tree group children
+                tree.children.forEach(child => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) child.material.dispose();
+                });
+            });
+            trees = [];
+            
+            // Calculate number of trees (0 at 0%, ~50 at 100%)
+            const treeCount = Math.floor((greenSpaceValue / 100) * 50);
+            
+            // Spawn trees
+            for (let i = 0; i < treeCount; i++) {
+                const treeRadius = 1.5;
+                const treeHeight = Math.random() * 3 + 3;
+                
+                // Try to find a valid position
+                let attempts = 0;
+                let x, z;
+                
+                do {
+                    x = (Math.random() - 0.5) * 90;
+                    z = (Math.random() - 0.5) * 90;
+                    attempts++;
+                } while (!isPositionValid(x, z, treeRadius) && attempts < 50);
+                
+                // If we found a valid position, create realistic tree
+                if (attempts < 50) {
+                    // Create tree group (trunk + multiple foliage layers)
+                    const treeGroup = new THREE.Group();
+                    
+                    // Trunk with better proportions
+                    const trunkHeight = treeHeight * 0.5;
+                    const trunkRadius = treeRadius * 0.15;
+                    const trunkGeometry = new THREE.CylinderGeometry(
+                        trunkRadius * 0.8, 
+                        trunkRadius * 1.2, 
+                        trunkHeight, 
+                        8
+                    );
+                    const trunkMaterial = new THREE.MeshStandardMaterial({ 
+                        color: 0x4a3020,
+                        roughness: 0.95,
+                        metalness: 0
+                    });
+                    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+                    trunk.position.y = trunkHeight / 2;
+                    trunk.castShadow = true;
+                    treeGroup.add(trunk);
+                    
+                    // Layered foliage for more realistic look
+                    const foliageHeight = treeHeight * 0.6;
+                    const greenVariants = [0x2d5016, 0x3a6b23, 0x2d8b2d];
+                    const foliageColor = greenVariants[Math.floor(Math.random() * greenVariants.length)];
+                    
+                    // Bottom layer (wider)
+                    const foliage1 = new THREE.Mesh(
+                        new THREE.ConeGeometry(treeRadius * 1.1, foliageHeight * 0.5, 8),
+                        new THREE.MeshStandardMaterial({ 
+                            color: foliageColor,
+                            roughness: 0.9,
+                            metalness: 0,
+                            flatShading: false
+                        })
+                    );
+                    foliage1.position.y = trunkHeight + foliageHeight * 0.15;
+                    foliage1.castShadow = true;
+                    foliage1.receiveShadow = true;
+                    treeGroup.add(foliage1);
+                    
+                    // Middle layer
+                    const foliage2 = new THREE.Mesh(
+                        new THREE.ConeGeometry(treeRadius * 0.85, foliageHeight * 0.4, 8),
+                        new THREE.MeshStandardMaterial({ 
+                            color: new THREE.Color(foliageColor).multiplyScalar(1.1),
+                            roughness: 0.9,
+                            metalness: 0,
+                            flatShading: false
+                        })
+                    );
+                    foliage2.position.y = trunkHeight + foliageHeight * 0.35;
+                    foliage2.castShadow = true;
+                    foliage2.receiveShadow = true;
+                    treeGroup.add(foliage2);
+                    
+                    // Top layer (smaller)
+                    const foliage3 = new THREE.Mesh(
+                        new THREE.ConeGeometry(treeRadius * 0.6, foliageHeight * 0.35, 8),
+                        new THREE.MeshStandardMaterial({ 
+                            color: new THREE.Color(foliageColor).multiplyScalar(1.2),
+                            roughness: 0.9,
+                            metalness: 0,
+                            flatShading: false
+                        })
+                    );
+                    foliage3.position.y = trunkHeight + foliageHeight * 0.6;
+                    foliage3.castShadow = true;
+                    foliage3.receiveShadow = true;
+                    treeGroup.add(foliage3);
+                    
+                    treeGroup.position.set(x, 0, z);
+                    
+                    // Slight random rotation for variety
+                    treeGroup.rotation.y = Math.random() * Math.PI * 2;
+                    
+                    scene.add(treeGroup);
+                    trees.push(treeGroup);
+                }
+            }
+        }
+
+        // Function to update particles (butterflies/pollen)
+        function updateParticles(greenSpaceValue) {
+            // Remove existing particles
+            particles.forEach(p => {
+                scene.remove(p);
+                p.geometry.dispose();
+                p.material.dispose();
+            });
+            particles = [];
+            
+            if (!params.showParticles) return;
+            
+            // Create particles based on green space (more green = more particles)
+            const particleCount = Math.floor((greenSpaceValue / 100) * 30);
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
+                particle.position.set(
+                    (Math.random() - 0.5) * 80,
+                    Math.random() * 20 + 2,
+                    (Math.random() - 0.5) * 80
+                );
+                
+                // Store velocity for animation
+                particle.userData = {
+                    velocity: new THREE.Vector3(
+                        (Math.random() - 0.5) * 0.1,
+                        (Math.random() - 0.5) * 0.05,
+                        (Math.random() - 0.5) * 0.1
+                    ),
+                    initialY: particle.position.y
+                };
+                
+                scene.add(particle);
+                particles.push(particle);
+            }
+        }
+        
+        // Function to create smoke particle for building emissions
+        function createSmokeParticle(building) {
+            const smokeGeo = new THREE.SphereGeometry(0.3, 8, 8);
+            const smokeMat = new THREE.MeshStandardMaterial({
+                color: 0x555555,
+                transparent: true,
+                opacity: 0.4,
+                emissive: 0x222222,
+                emissiveIntensity: 0.2
+            });
+            const smoke = new THREE.Mesh(smokeGeo, smokeMat);
+            
+            // Get building height from first child (the main building mesh)
+            const buildingHeight = building.mesh.children[0].geometry.parameters.height;
+            
+            smoke.position.set(
+                building.x + (Math.random() - 0.5) * building.width * 0.5,
+                buildingHeight + 0.5,
+                building.z + (Math.random() - 0.5) * building.depth * 0.5
+            );
+            
+            smoke.userData = {
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.05,
+                    0.1 + Math.random() * 0.05,
+                    (Math.random() - 0.5) * 0.05
+                ),
+                lifetime: 0,
+                maxLifetime: 100,
+                building: building
+            };
+            
+            scene.add(smoke);
+            return smoke;
+        }
+        
+        // Initialize smoke particles
+        function initializeSmoke() {
+            // Remove existing smoke
+            smokeParticles.forEach(s => {
+                scene.remove(s);
+                s.geometry.dispose();
+                s.material.dispose();
+            });
+            smokeParticles = [];
+            
+            // Create initial smoke particles for each building (reduced)
+            buildings.forEach(building => {
+                // Only 1 smoke per building for performance
+                if (Math.random() > 0.5) {
+                    smokeParticles.push(createSmokeParticle(building));
+                }
+            });
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Animation loop
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01 * params.timeSpeed;
+            
+            // Update controls
+            controls.update();
+            
+            // Day/Night cycle
+            if (params.dayNightCycle) {
+                timeOfDay += 0.001 * params.timeSpeed;
+                if (timeOfDay > 1) timeOfDay = 0;
+                
+                // Determine if night (0.25 to 0.75 is night)
+                isNight = timeOfDay > 0.25 && timeOfDay < 0.75;
+                
+                // Calculate sun position and intensity
+                const sunAngle = timeOfDay * Math.PI * 2;
+                sunLight.position.x = Math.cos(sunAngle) * 50;
+                sunLight.position.y = Math.sin(sunAngle) * 80 + 20;
+                sunLight.position.z = 30;
+                
+                // Adjust light intensity based on time
+                const dayIntensity = Math.max(0.2, Math.sin(sunAngle));
+                sunLight.intensity = dayIntensity * (1.5 + (params.greenSpace / 100) * 0.5);
+                
+                // Ambient light changes
+                ambientLight.intensity = 0.3 + dayIntensity * (0.4 + (params.greenSpace / 100) * 0.3);
+                
+                // Update building emissive (lights on at night)
+                buildings.forEach(building => {
+                    building.mesh.children.forEach(child => {
+                        // Update windows specifically
+                        if (child.children) {
+                            child.children.forEach(window => {
+                                if (window.userData.isWindow && window.material) {
+                                    if (isNight) {
+                                        // Random window lights (some on, some off)
+                                        const lightOn = Math.random() > 0.3;
+                                        window.material.emissiveIntensity = lightOn ? 0.6 + Math.random() * 0.2 : 0.1;
+                                    } else {
+                                        // Day - windows reflect sky
+                                        window.material.emissiveIntensity = 0;
+                                        window.material.color.setHex(0x88aacc);
+                                    }
+                                }
+                            });
+                        }
+                    });
+                });
+                
+                // Update sky color based on time
+                const normalized = params.greenSpace / 100;
+                let skyColor;
+                if (isNight) {
+                    // Night colors
+                    const pollutedNight = new THREE.Color(0x1a1a2e);
+                    const cleanNight = new THREE.Color(0x0a0a20);
+                    skyColor = pollutedNight.clone().lerp(cleanNight, normalized);
+                } else {
+                    // Day colors (existing logic)
+                    const pollutedDay = new THREE.Color(0x4a4538);
+                    const cleanDay = new THREE.Color(0x87CEEB);
+                    skyColor = pollutedDay.clone().lerp(cleanDay, normalized);
+                    
+                    // Dawn/dusk tint
+                    if (timeOfDay < 0.15 || timeOfDay > 0.85) {
+                        const orangeTint = new THREE.Color(0xff8844);
+                        const dawnDuskFactor = timeOfDay < 0.15 ? (0.15 - timeOfDay) * 4 : (timeOfDay - 0.85) * 4;
+                        skyColor.lerp(orangeTint, dawnDuskFactor * 0.3);
+                    }
+                }
+                scene.background = skyColor;
+                scene.fog.color = skyColor;
+            }
+            
+            // Auto rotate camera
+            if (autoRotate) {
+                camera.position.x = Math.cos(time * 0.2) * 60;
+                camera.position.z = Math.sin(time * 0.2) * 60;
+                controls.update();
+            }
+            
+            // Animate trees (gentle sway)
+            if (params.animateTrees) {
+                trees.forEach((tree, index) => {
+                    const offset = index * 0.5;
+                    tree.rotation.z = Math.sin(time + offset) * 0.05;
+                });
+            }
+            
+            // Animate particles
+            particles.forEach((particle, index) => {
+                if (particle.visible) {
+                    particle.position.add(particle.userData.velocity);
+                    
+                    // Bounce back if out of bounds
+                    if (Math.abs(particle.position.x) > 40) {
+                        particle.userData.velocity.x *= -1;
+                    }
+                    if (Math.abs(particle.position.z) > 40) {
+                        particle.userData.velocity.z *= -1;
+                    }
+                    if (particle.position.y < 2 || particle.position.y > 25) {
+                        particle.userData.velocity.y *= -1;
+                    }
+                    
+                    // Gentle floating motion
+                    particle.position.y += Math.sin(time * 2 + index) * 0.02;
+                    
+                    // Color shift based on height
+                    const colorShift = (particle.position.y / 25);
+                    particle.material.color.setHSL(0.3 + colorShift * 0.3, 0.8, 0.6);
+                }
+            });
+            
+            // Animate smoke particles (emissions)
+            const emissionRate = 1 - (params.greenSpace / 100) * 0.8; // Less smoke with more green space
+            smokeParticles.forEach((smoke, index) => {
+                if (params.showEmissions && smoke.visible) {
+                    smoke.userData.lifetime++;
+                    
+                    // Move smoke up and sideways
+                    smoke.position.add(smoke.userData.velocity);
+                    
+                    // Fade out as it rises
+                    const lifetimeRatio = smoke.userData.lifetime / smoke.userData.maxLifetime;
+                    smoke.material.opacity = 0.4 * (1 - lifetimeRatio) * emissionRate;
+                    smoke.scale.setScalar(1 + lifetimeRatio * 2);
+                    
+                    // Reset smoke particle when lifetime expires
+                    if (smoke.userData.lifetime >= smoke.userData.maxLifetime) {
+                        const building = smoke.userData.building;
+                        const buildingHeight = building.mesh.children[0].geometry.parameters.height;
+                        
+                        smoke.position.set(
+                            building.x + (Math.random() - 0.5) * building.width * 0.5,
+                            buildingHeight + 0.5,
+                            building.z + (Math.random() - 0.5) * building.depth * 0.5
+                        );
+                        smoke.userData.lifetime = 0;
+                        smoke.scale.setScalar(1);
+                    }
+                }
+            });
+            
+            // Update stats periodically
+            if (Math.floor(time * 10) % 10 === 0) {
+                updateStats();
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        // Initialize stats
+        updateStats();
+        
+        // Initialize smoke emissions
+        initializeSmoke();
+        
+        animate();
+    </script>
+</body>
+</html>
